@@ -78,9 +78,9 @@ export function CrmAssistPanel({ branch }: { branch: string }) {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className={`text-xs font-bold text-[#9a9389] xl:hidden ${messages.length > 0 ? "ml-2" : "ml-auto"}`}
+          className={`text-xs font-bold text-[#9a9389] ${messages.length > 0 ? "ml-2" : "ml-auto"}`}
         >
-          닫기
+          접기
         </button>
       </div>
 
@@ -216,24 +216,20 @@ export function CrmAssistPanel({ branch }: { branch: string }) {
 
   return (
     <>
-      {/* 넓은 화면: 본문 오른쪽 빈 공간에 붙여둔다 */}
-      <aside className="fixed right-5 top-24 bottom-5 z-10 hidden w-[340px] flex-col overflow-hidden rounded-[18px] border border-[#e4ded4] bg-white shadow-[0_2px_14px_rgba(0,0,0,0.08)] xl:flex 2xl:w-[380px]">
-        {body}
-      </aside>
-
-      {/* 좁은 화면: 버튼으로 접어둔다 */}
+      {/* 화면 크기와 상관없이 평소엔 작은 버튼, 누르면 작은 창. 넓은 화면에서 항상 펼쳐져 있던 패널이 입력칸을 가린다는 원장 지적(2026-09-18). */}
       {open ? (
-        <div className="fixed inset-x-3 bottom-3 top-20 z-30 flex flex-col overflow-hidden rounded-[18px] border border-[#e4ded4] bg-white shadow-2xl xl:hidden">
+        <div className="fixed inset-x-3 bottom-3 top-20 z-30 flex flex-col overflow-hidden rounded-[18px] border border-[#e4ded4] bg-white shadow-2xl sm:inset-x-auto sm:right-4 sm:top-auto sm:h-[60vh] sm:max-h-[560px] sm:w-[320px]">
           {body}
         </div>
       ) : (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-full bg-[#e8a23d] px-5 py-4 text-sm font-black text-[#2b2723] shadow-2xl xl:hidden"
+          title="체험 배정 도우미 — 가능한 강사와 빈 강의실 찾기"
+          className="fixed bottom-4 right-4 z-30 flex h-10 items-center gap-1.5 rounded-full bg-[#e8a23d] px-3 text-xs font-black text-[#2b2723] shadow-lg"
         >
           <span className="rounded-md bg-[#2b2723]/15 px-1.5 py-0.5 text-[10px] font-black">AI</span>
-          체험 배정 도우미
+          체험 배정
         </button>
       )}
     </>
