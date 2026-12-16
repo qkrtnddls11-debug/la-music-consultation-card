@@ -516,20 +516,34 @@ export function AdminDashboard({ initialView = "consultations", lockedBranch, lo
     return consents.filter((item) => recordIds.has(item.consultation_id));
   }, [consents, branchRecords]);
   // 전체 지점 목록: 상담 기록이 없는 지점도 고를 수 있게 CRM에서 정답 목록을 받아온다.
+  // 지점 이름은 CRM 지점 관리와 똑같이 보여 준다 (원장 지시 2026-12-16): CRM 이 순서(다지점 관리 순서)와
+  // 화면에 보이는 이름(「1호점 군포본점」…)을 함께 내려준다. 조회·저장에는 저장된 이름을 그대로 쓰고, 보여 줄 때만 바꾼다.
   const [crmBranchNames, setCrmBranchNames] = useState<string[]>([]);
+  const [crmBranchLabels, setCrmBranchLabels] = useState<Record<string, string>>({});
   useEffect(() => {
     let cancelled = false;
     fetch("https://220-9-crm-crm-crm-next.vercel.app/api/branches", { cache: "no-store" })
       .then((response) => response.json())
-      .then((data: { branches?: string[] }) => {
-        if (!cancelled && Array.isArray(data?.branches)) setCrmBranchNames(data.branches.filter(Boolean));
+      .then((data: { branches?: string[]; labels?: Record<string, string> }) => {
+        if (cancelled) return;
+        if (Array.isArray(data?.branches)) setCrmBranchNames(data.branches.filter(Boolean));
+        if (data?.labels && typeof data.labels === "object") {
+          // 띄어쓰기가 두 칸인 지점 이름("5호점  안양")도 찾을 수 있게 한 칸으로 맞춰 둔다
+          setCrmBranchLabels(Object.fromEntries(
+            Object.entries(data.labels)
+              .filter(([, label]) => typeof label === "string" && label.trim())
+              .map(([name, label]) => [name.replace(/\s+/g, " ").trim(), label.trim()])
+          ));
+        }
       })
-      .catch(() => { /* CRM 응답 실패 시 기존 방식(기록 있는 지점만)으로 동작 */ });
+      .catch(() => { /* CRM 응답 실패 시 기존 방식(기록 있는 지점만, 저장된 이름 그대로)으로 동작 */ });
     return () => { cancelled = true; };
   }, []);
+  const branchLabel = (name: string) => crmBranchLabels[name.replace(/\s+/g, " ").trim()] || name;
   const branchOptions = useMemo(() => {
-    const names = new Set<string>([DEFAULT_BRANCH]);
-    crmBranchNames.forEach((name) => names.add(name));
+    // CRM 목록을 받았으면 그 순서가 먼저, 받지 못했으면 예전처럼 기본 지점부터
+    const names = new Set<string>(crmBranchNames.length > 0 ? crmBranchNames : [DEFAULT_BRANCH]);
+    names.add(DEFAULT_BRANCH);
     reservations.forEach((item) => names.add(item.branch_name || DEFAULT_BRANCH));
     records.forEach((item) => names.add(item.branch_name || DEFAULT_BRANCH));
     diagnoses.forEach((item) => { if (item.branch_name) names.add(item.branch_name); });
@@ -909,13 +923,13 @@ export function AdminDashboard({ initialView = "consultations", lockedBranch, lo
     <main className="min-h-dvh bg-[#f4f2ee]">
       <header className="sticky top-0 z-20 bg-[#2b2723] px-5 py-4 text-white shadow-sm">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div><h1 className="text-base font-extrabold sm:text-lg">라 실용음악학원 · 상담 관리</h1><p className="mt-0.5 text-xs text-[#b5aea3]">{branchFilter} · {monthKeyLabel(monthKey)} · 예약 {monthlyReservations.length}건 · 상담 {monthlyRecords.length}건 · 등록완료 {monthlyRecords.filter((record) => record.status === "등록").length}건 · 보컬 진단서 {monthlyDiagnoses.length}건</p></div>
+          <div><h1 className="text-base font-extrabold sm:text-lg">라 실용음악학원 · 상담 관리</h1><p className="mt-0.5 text-xs text-[#b5aea3]">{branchLabel(branchFilter)} · {monthKeyLabel(monthKey)} · 예약 {monthlyReservations.length}건 · 상담 {monthlyRecords.length}건 · 등록완료 {monthlyRecords.filter((record) => record.status === "등록").length}건 · 보컬 진단서 {monthlyDiagnoses.length}건</p></div>
           <div className="flex flex-wrap gap-2">
             {lockedBranch ? (
-              <span className="flex min-h-12 items-center rounded-xl border border-[#6b6459] px-3 text-sm font-bold text-[#d8d2c8]">{lockedBranch}</span>
+              <span className="flex min-h-12 items-center rounded-xl border border-[#6b6459] px-3 text-sm font-bold text-[#d8d2c8]">{branchLabel(lockedBranch)}</span>
             ) : (
               <select aria-label="지점 선택" value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)} className="min-h-12 rounded-xl border border-[#6b6459] bg-[#2b2723] px-3 text-sm font-bold text-white">
-                {branchOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                {branchOptions.map((name) => <option key={name} value={name}>{branchLabel(name)}</option>)}
               </select>
             )}
             {lockedTeacher ? (
