@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createAdminSupabase } from "@/lib/supabase-server";
+import { resolveBranchName, type BranchResolution } from "@/lib/branch-resolve";
 import { DEFAULT_BRANCH, SUBJECT_OPTIONS } from "@/lib/types";
 
 // 지점별 과목 목록은 CRM 지점관리에 저장된 값을 그대로 쓴다.
@@ -70,16 +71,40 @@ export function customerBranchName(label: string) {
   // 「하남미사」「안양」처럼 「점」으로 끝나지 않는 이름은 「점」을 붙인다 — "라실용음악학원 하남미사점입니다"
   return /점$/.test(name) ? name : `${name}점`;
 }
+// CRM 의 지점 목록(저장된 이름)과 화면 표시 이름. 못 받으면 null.
+// fresh=true 면 캐시를 건너뛰고 지금 값을 받는다 (방금 만든 지점의 링크가 「없는 지점」으로 막히지 않게 한 번 더 확인할 때).
+type CrmBranchList = { branches: string[]; labels: Record<string, string> };
+export async function loadCrmBranchList(fresh = false): Promise<CrmBranchList | null> {
+  try {
+    const address = "https://220-9-crm-crm-crm-next.vercel.app/api/branches";
+    const response = fresh
+      ? await fetch(`${address}?t=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(4000) })
+      : await fetch(address, { next: { revalidate: 300 }, signal: AbortSignal.timeout(4000) });
+    if (!response.ok) return null;
+    const data = await response.json() as { branches?: unknown; labels?: unknown };
+    const branches = Array.isArray(data?.branches) ? data.branches.filter((name): name is string => typeof name === "string" && Boolean(name.trim())) : [];
+    if (branches.length === 0) return null;
+    const labels = data?.labels && typeof data.labels === "object" ? data.labels as Record<string, string> : {};
+    return { branches, labels };
+  } catch {
+    return null;
+  }
+}
+
+// 링크 주소의 지점 이름을 CRM 목록과 맞춰 본다. 목록에 없으면 최신 목록으로 한 번 더 확인한 뒤에만 「없는 지점」으로 판정한다.
+export async function resolveReserveBranch(asked: string | undefined | null): Promise<BranchResolution> {
+  const first = resolveBranchName(asked, (await loadCrmBranchList())?.branches ?? null, DEFAULT_BRANCH);
+  if (first.state !== "unknown") return first;
+  const latest = await loadCrmBranchList(true);
+  // 최신 목록을 못 받았으면 앞의 판정(없는 지점)을 그대로 둔다 — 캐시된 목록에는 분명히 없었다
+  return latest ? resolveBranchName(asked, latest.branches, DEFAULT_BRANCH) : first;
+}
+
 export async function loadBranchCustomerName(branch = DEFAULT_BRANCH): Promise<string> {
   const key = branch.replace(/\s+/g, " ").trim();
-  try {
-    const response = await fetch("https://220-9-crm-crm-crm-next.vercel.app/api/branches", { next: { revalidate: 300 }, signal: AbortSignal.timeout(4000) });
-    const data = await response.json() as { labels?: Record<string, string> };
-    const labels = data?.labels && typeof data.labels === "object" ? data.labels : {};
-    const found = Object.entries(labels).find(([name]) => name.replace(/\s+/g, " ").trim() === key);
-    const label = found && typeof found[1] === "string" ? found[1].trim() : "";
-    return customerBranchName(label || key);
-  } catch {
-    return key;
-  }
+  const list = await loadCrmBranchList();
+  if (!list) return key;
+  const found = Object.entries(list.labels).find(([name]) => name.replace(/\s+/g, " ").trim() === key);
+  const label = found && typeof found[1] === "string" ? found[1].trim() : "";
+  return customerBranchName(label || key);
 }
