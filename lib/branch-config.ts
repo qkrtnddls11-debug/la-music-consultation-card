@@ -66,7 +66,9 @@ export async function loadBranchRulesDocument(branch = DEFAULT_BRANCH): Promise<
 // 예약 화면 어디에도 지점 이름이 없어 고객도, 링크를 보낸 사람도 알 수 없었다).
 // CRM 이 내려주는 표시 이름(「12호점 관악점」)에서 호점 번호를 떼어 「관악점」으로 보여 준다. CRM 응답을 못 받으면 저장된 이름 그대로.
 export function customerBranchName(label: string) {
-  return label.replace(/^\d+호점\s*/, "").trim() || label;
+  const name = label.replace(/^\d+호점\s*/, "").trim() || label.trim();
+  // 「하남미사」「안양」처럼 「점」으로 끝나지 않는 이름은 「점」을 붙인다 — "라실용음악학원 하남미사점입니다"
+  return /점$/.test(name) ? name : `${name}점`;
 }
 export async function loadBranchCustomerName(branch = DEFAULT_BRANCH): Promise<string> {
   const key = branch.replace(/\s+/g, " ").trim();
