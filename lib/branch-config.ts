@@ -61,3 +61,23 @@ export async function loadBranchRulesDocument(branch = DEFAULT_BRANCH): Promise<
     return fallback;
   }
 }
+
+// 고객에게 보여 줄 지점 이름 (2026-12-26 사고: 하남미사점에 문의한 고객이 관악점 주소(branch=관악)로 예약해 체험수업이 관악점에 잡혔다.
+// 예약 화면 어디에도 지점 이름이 없어 고객도, 링크를 보낸 사람도 알 수 없었다).
+// CRM 이 내려주는 표시 이름(「12호점 관악점」)에서 호점 번호를 떼어 「관악점」으로 보여 준다. CRM 응답을 못 받으면 저장된 이름 그대로.
+export function customerBranchName(label: string) {
+  return label.replace(/^\d+호점\s*/, "").trim() || label;
+}
+export async function loadBranchCustomerName(branch = DEFAULT_BRANCH): Promise<string> {
+  const key = branch.replace(/\s+/g, " ").trim();
+  try {
+    const response = await fetch("https://220-9-crm-crm-crm-next.vercel.app/api/branches", { next: { revalidate: 300 }, signal: AbortSignal.timeout(4000) });
+    const data = await response.json() as { labels?: Record<string, string> };
+    const labels = data?.labels && typeof data.labels === "object" ? data.labels : {};
+    const found = Object.entries(labels).find(([name]) => name.replace(/\s+/g, " ").trim() === key);
+    const label = found && typeof found[1] === "string" ? found[1].trim() : "";
+    return customerBranchName(label || key);
+  } catch {
+    return key;
+  }
+}
