@@ -115,8 +115,9 @@ export function ConsultationLinkDialog({ onClose, branchName, branchText = "" }:
       aria-labelledby="consultation-link-title"
       onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}
     >
-      <section className="w-full max-w-md rounded-[22px] bg-white p-5 shadow-2xl sm:p-6">
-        <header className="flex items-start justify-between gap-4">
+      {/* 창이 화면보다 길어도 제목(닫기)과 복사 버튼은 항상 보이게: 위·아래는 고정, 가운데만 스크롤 */}
+      <section className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-[22px] bg-white shadow-2xl">
+        <header className="flex shrink-0 items-start justify-between gap-4 px-5 pb-3 pt-5 sm:px-6 sm:pt-6">
           <div>
             <h2 id="consultation-link-title" className="text-xl font-extrabold">상담 링크 보내기</h2>
             <p className="mt-1 text-sm leading-relaxed text-[#7d756a]">카톡이나 문자에 붙여넣을 내용을 선택해 주세요.</p>
@@ -124,8 +125,9 @@ export function ConsultationLinkDialog({ onClose, branchName, branchText = "" }:
           <button type="button" onClick={onClose} aria-label="상담 링크 팝업 닫기" className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#eee9e0] text-xl font-bold">×</button>
         </header>
 
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-1 sm:px-6">
         {shownBranch ? (
-          <div className="mt-5 rounded-[14px] border-2 border-[#e8a23d] bg-[#fdf6e9] p-3.5 text-center">
+          <div className="mt-1 rounded-[14px] border-2 border-[#e8a23d] bg-[#fdf6e9] p-3.5 text-center">
             <p className="text-xs font-bold text-[#7d756a]">이 링크로 예약하면 아래 지점으로 들어갑니다</p>
             <p className="mt-1 text-2xl font-black text-[#2b2723]">{shownBranch}</p>
             <p className="mt-1 text-xs font-semibold text-[#9a5b00]">다른 지점 고객에게 보내면 그 고객의 예약이 이 지점에 잡힙니다. 지점을 꼭 확인해 주세요.</p>
@@ -164,14 +166,18 @@ export function ConsultationLinkDialog({ onClose, branchName, branchText = "" }:
           {saveNote ? <p className="mt-2 text-xs font-bold text-emerald-700">{saveNote}</p> : null}
         </div>
 
-        <div className="mt-4 grid gap-3">
+        </div>
+
+        <div className="shrink-0 border-t border-[#eee9e0] px-5 pb-4 pt-3 sm:px-6">
+        <div className="grid gap-2.5">
           <button type="button" onClick={() => void copy("link")} className="min-h-14 rounded-[14px] bg-[#eee9e0] px-4 text-base font-extrabold text-[#3f3a33] active:scale-[0.99]">{shownBranch ? `${shownBranch} 링크만 복사` : "링크만 복사"}</button>
           <button type="button" onClick={() => void copy("message")} className="min-h-14 rounded-[14px] bg-[#e8a23d] px-4 text-base font-extrabold text-[#2b2723] shadow-[0_4px_14px_rgba(232,162,61,0.28)] active:scale-[0.99]">{shownBranch ? `${shownBranch} 안내문 + 링크 복사` : "안내문 + 링크 복사"}</button>
         </div>
 
-        <div className="mt-4 min-h-6 text-center text-sm font-bold" role="status" aria-live="polite">
+        <div className="mt-2 min-h-6 text-center text-sm font-bold" role="status" aria-live="polite">
           {copyState === "link" || copyState === "message" ? <span className="text-emerald-700">✓ {shownBranch ? `${shownBranch} 링크를 복사했습니다` : "복사되었습니다"}</span> : null}
           {copyState === "error" ? <span className="text-red-700">복사하지 못했습니다. 다시 눌러 주세요.</span> : null}
+        </div>
         </div>
       </section>
     </div>
