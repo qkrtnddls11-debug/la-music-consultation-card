@@ -344,6 +344,9 @@ export function AdminDashboard({ initialView = "consultations", lockedBranch, lo
   const [diagnosisBusyId, setDiagnosisBusyId] = useState("");
   const [diagnosisEditor, setDiagnosisEditor] = useState<DiagnosisEditorState | null>(null);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  // 지점이 주소로 고정되지 않은 화면(지점을 손으로 고르는 화면)에서는 상담 링크를 만들지 않는다.
+  // (2026-12-26 사고: 하남미사점에서 보낸 링크가 관악점 링크였다 — 지점 선택 목록에서 옆 지점이 골라진 채 링크가 나갈 수 있었다)
+  const [linkBlockedOpen, setLinkBlockedOpen] = useState(false);
   const [registrationRecord, setRegistrationRecord] = useState<ConsultationRecord | null>(null);
   // 서명 없이 등록할지 묻는 창 (상담 뒤 나중에 등록을 결정해 지금 서명을 받을 수 없는 경우)
   const [registrationChoice, setRegistrationChoice] = useState<ConsultationRecord | null>(null);
@@ -936,7 +939,7 @@ export function AdminDashboard({ initialView = "consultations", lockedBranch, lo
               <span className="flex min-h-12 items-center rounded-xl bg-[#e8a23d] px-3 text-sm font-black text-[#2b2723]">{lockedTeacher} 강사 · 내 배정 학생</span>
             ) : null}
             {!teacherMode ? <Link href={`/reserve?src=crm&branch=${encodeURIComponent(branchFilter)}`} className="flex min-h-12 items-center rounded-xl bg-[#e8a23d] px-3.5 text-sm font-extrabold text-[#2b2723]">오프라인 신규상담 시작하기</Link> : null}
-            {!teacherMode ? <button type="button" onClick={() => setLinkDialogOpen(true)} className="min-h-12 rounded-xl bg-sky-100 px-3.5 text-sm font-extrabold text-sky-900">온라인 신규상담 링크보내기</button> : null}
+            {!teacherMode ? <button type="button" onClick={() => (lockedBranch ? setLinkDialogOpen(true) : setLinkBlockedOpen(true))} className="min-h-12 rounded-xl bg-sky-100 px-3.5 text-sm font-extrabold text-sky-900">온라인 신규상담 링크보내기</button> : null}
             <button type="button" onClick={() => setDiagnosisEditor({ diagnosis: null, consultation: null })} className="min-h-12 rounded-xl bg-violet-100 px-3.5 text-sm font-extrabold text-violet-900">새 진단서</button>
             {!teacherMode ? <button type="button" onClick={() => setRulesDocOpen(true)} className="min-h-12 rounded-xl bg-emerald-100 px-3.5 text-sm font-extrabold text-emerald-900">학원 규칙 동의서 업로드 하기</button> : null}
           </div>
@@ -1167,6 +1170,16 @@ export function AdminDashboard({ initialView = "consultations", lockedBranch, lo
       {!teacherMode ? <CrmAssistPanel branch={branchFilter} /> : null}
 
       {selected ? <ConsultationDetail record={selected} reservation={selected.reservation_id ? reservationById.get(selected.reservation_id) : undefined} diagnosis={diagnosisByConsultation.get(selected.id)} consent={consentByConsultation.get(selected.id)} consentRequest={latestRequestByConsultation.get(selected.id)} diagnosisBusy={diagnosisBusyId === selected.id} busy={updatingId === selected.id || deletingKey === `consultation:${selected.id}`} onClose={() => setSelected(null)} onDiagnosis={() => { const consultation = selected; setSelected(null); void openDiagnosis(consultation); }} onConsent={() => { const consent = consentByConsultation.get(selected.id); if (consent) setConsentViewer({ consentId: consent.id, consultation: selected }); }} onSignatureLink={() => { setSignatureRecord(selected); setSelected(null); }} onRecordUpdate={(record) => { setRecords((current) => current.map((item) => item.id === record.id ? record : item)); setSelected(record); }} onStatus={(status) => void updateStatus(selected, status)} onDelete={() => void deleteRecord("consultation", selected.id, selected.name)} crmOptions={crmOptions} reservationBusy={Boolean(selected.reservation_id) && updatingId === selected.reservation_id} onReservationSlots={(slots) => { const linked = selected.reservation_id ? reservationById.get(selected.reservation_id) : undefined; if (linked) void updateReservationSlots(linked, slots); }} /> : null}
+      {linkBlockedOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-labelledby="link-blocked-title" onMouseDown={(event) => { if (event.currentTarget === event.target) setLinkBlockedOpen(false); }}>
+          <section className="w-full max-w-md break-keep rounded-[22px] bg-white p-6 shadow-2xl">
+            <h2 id="link-blocked-title" className="text-xl font-extrabold">이 화면에서는 상담 링크를 만들 수 없습니다</h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#5f584e]">지금 화면은 지점을 손으로 고르는 화면입니다. 다른 지점이 골라진 채 링크를 보내면 고객 예약이 그 지점으로 들어가서, 고객이 엉뚱한 지점으로 가게 됩니다.</p>
+            <p className="mt-3 rounded-[14px] border-2 border-[#e8a23d] bg-[#fdf6e9] p-3.5 text-sm font-bold leading-relaxed text-[#2b2723]">CRM에 로그인한 뒤 상담관리의 「상담 링크 보내기」를 눌러 주세요. 로그인한 지점의 링크만 나옵니다. CRM의 「상담 관리자 열기」로 이 화면을 다시 열어도 됩니다 (지점이 고정되어 열립니다).</p>
+            <button type="button" onClick={() => setLinkBlockedOpen(false)} className="mt-5 min-h-12 w-full rounded-xl bg-[#2b2723] font-extrabold text-white">닫기</button>
+          </section>
+        </div>
+      ) : null}
       {linkDialogOpen ? <ConsultationLinkDialog onClose={() => setLinkDialogOpen(false)} branchName={branchFilter} branchText={branchLabel(branchFilter).replace(/^\d+호점\s*/, "").trim() || branchFilter} /> : null}
       {rulesDocOpen ? <RulesDocumentDialog onClose={() => setRulesDocOpen(false)} branchName={branchFilter} /> : null}
       {diagnosisEditor ? <VocalDiagnosisEditor initialDiagnosis={diagnosisEditor.diagnosis} consultation={diagnosisEditor.consultation} onClose={() => setDiagnosisEditor(null)} onSaved={upsertDiagnosis} /> : null}
