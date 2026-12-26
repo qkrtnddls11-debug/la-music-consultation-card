@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { encodeBranchParam } from "@/lib/branch-resolve";
 
 type CopyState = "idle" | "link" | "message" | "error";
 
@@ -47,7 +48,8 @@ export function ConsultationLinkDialog({ onClose, branchName, branchText = "" }:
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveNote, setSaveNote] = useState("");
-  const branchQuery = branchName ? `&branch=${encodeURIComponent(branchName)}` : "";
+  // 괄호 같은 기호도 % 글자로 바꾼다 — 「관악(서울대입구역)점」 링크가 카톡·문자에서 괄호에서 끊기지 않게
+  const branchQuery = branchName ? `&branch=${encodeBranchParam(branchName)}` : "";
   const link = typeof window === "undefined"
     ? `/reserve?src=link${branchQuery}`
     : `${window.location.origin}/reserve?src=link${branchQuery}`;
